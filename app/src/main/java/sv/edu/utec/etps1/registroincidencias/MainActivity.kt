@@ -26,24 +26,93 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.viewModelScope
+import androidx.room.Dao
+import androidx.room.Database
+import androidx.room.Entity
+import androidx.room.Insert
+import androidx.room.PrimaryKey
+import androidx.room.Query
+import androidx.room.Room
+import androidx.room.RoomDatabase
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
 import sv.edu.utec.etps1.registroincidencias.ui.theme.RegistroIncidenciasTheme
+import java.util.Locale
 import kotlin.math.sqrt
 
 // ============================================================================
-// SEMANA 16: Contenedor de estado (ViewModel) separado de la UI
-// Guarda los datos del formulario en memoria y sobrevive a rotaciones de pantalla.
+// Persistencia local con Room (Entity, DAO y Database)
 // ============================================================================
-class RegistroIncidenciasViewModel : ViewModel() {
+@Entity
+data class Incidencia(
+    @PrimaryKey(autoGenerate = true) val id: Int = 0,
+    val concepto: String,
+    val monto: String,
+    val categoria: String,
+    val metodoPago: String,
+    val diagnostico: String
+)
 
-    // Estados del formulario administrados fuera del composable.
-    // 'private set' permite que la UI lea cada valor, pero obliga a modificarlos
-    // únicamente mediante las funciones de evento definidas abajo.
+@Dao
+interface IncidenciaDao {
+    @Insert
+    suspend fun insertar(incidencia: Incidencia)
+
+    @Query("SELECT * FROM Incidencia ORDER BY id DESC")
+    fun listar(): Flow<List<Incidencia>>
+}
+
+@Database(entities = [Incidencia::class], version = 1, exportSchema = false)
+abstract class AppDatabase : RoomDatabase() {
+    abstract fun incidenciaDao(): IncidenciaDao
+
+    companion object {
+        @Volatile
+        private var INSTANCE: AppDatabase? = null
+
+        fun getInstance(context: Context): AppDatabase {
+            return INSTANCE ?: synchronized(this) {
+                val instance = Room.databaseBuilder(
+                    context.applicationContext,
+                    AppDatabase::class.java,
+                    "registro_incidencias_db"
+                )
+                    .setJournalMode(JournalMode.TRUNCATE)
+                    .build()
+                INSTANCE = instance
+                instance
+            }
+        }
+    }
+}
+
+// ============================================================================
+// Contenedor de estado (ViewModel) conectado al DAO de Room
+// ============================================================================
+class RegistroIncidenciasViewModel(
+    private val dao: IncidenciaDao? = null
+) : ViewModel() {
+
+    val incidencias: StateFlow<List<Incidencia>> = (dao?.listar() ?: emptyFlow())
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5_000),
+            initialValue = emptyList()
+        )
+
     var concepto by mutableStateOf("")
         private set
 
@@ -65,48 +134,71 @@ class RegistroIncidenciasViewModel : ViewModel() {
     var totalRegistros by mutableStateOf(0)
         private set
 
-    // Evento de escritura para el campo Concepto (conectado a onValueChange)
     fun actualizarConcepto(valor: String) {
         concepto = valor
         if (esError) esError = false
     }
 
-    // Evento de escritura para el campo Monto (conectado a onValueChange)
     fun actualizarMonto(valor: String) {
         monto = valor
         if (esError) esError = false
     }
 
-    // Evento de selección para los chips de Categoría (conectado a onClick)
     fun seleccionarCategoria(nuevaCategoria: String) {
         categoria = nuevaCategoria
     }
 
-    // Evento de selección para las tarjetas de Método de pago (conectado a clickable)
     fun seleccionarMetodoPago(nuevoMetodo: String) {
         metodoPago = nuevoMetodo
     }
 
-    // Evento de validación y registro: recibe el estado del sensor como texto simple
-    // para que el ViewModel no dependa del contexto ni del hardware del dispositivo.
     fun registrarGasto(estadoMovimiento: String) {
         if (concepto.isBlank() || monto.isBlank()) {
-            mensaje = "Advertencia: Ingresa tanto el concepto como el monto gastado."
+            mensaje = "Ingresa tanto el concepto como el monto gastado."
             esError = true
             return
         }
 
-        totalRegistros++
-        mensaje = "Gasto #$totalRegistros registrado con éxito:\n" +
-                "• Concepto: $concepto\n" +
-                "• Monto: $$monto\n" +
-                "• Categoría: $categoria\n" +
-                "• Pago: $metodoPago\n" +
-                "• Diagnóstico: $estadoMovimiento"
-        esError = false
+        val montoNumerico = monto.trim().toDoubleOrNull()
+        if (montoNumerico == null || montoNumerico <= 0.0) {
+            mensaje = "Ingresa un monto numérico válido mayor a 0."
+            esError = true
+            return
+        }
+
+        val conceptoLimpio = concepto.trim()
+        val montoFormateado = String.format(Locale.US, "%.2f", montoNumerico)
+        val categoriaActual = categoria
+        val metodoActual = metodoPago
+
+        viewModelScope.launch {
+            try {
+                dao?.insertar(
+                    Incidencia(
+                        concepto = conceptoLimpio,
+                        monto = montoFormateado,
+                        categoria = categoriaActual,
+                        metodoPago = metodoActual,
+                        diagnostico = estadoMovimiento
+                    )
+                )
+                Log.d("TPIS1_ROOM", "Registro guardado en SQLite: $conceptoLimpio")
+                totalRegistros++
+                mensaje = "Gasto registrado correctamente:\n" +
+                        "• Concepto: $conceptoLimpio\n" +
+                        "• Monto: $$montoFormateado\n" +
+                        "• Categoría: $categoriaActual\n" +
+                        "• Pago: $metodoActual\n" +
+                        "• Diagnóstico: $estadoMovimiento"
+                esError = false
+            } catch (e: Exception) {
+                Log.e("TPIS1_ROOM", "Error al guardar en Room", e)
+                mensaje = "Error al guardar en base de datos: ${e.message}"
+                esError = true
+            }
+        }
     }
 
-    // Evento de reinicio: devuelve los campos y selecciones a su estado inicial
     fun limpiarFormulario() {
         concepto = ""
         monto = ""
@@ -117,12 +209,21 @@ class RegistroIncidenciasViewModel : ViewModel() {
     }
 }
 
-// Instrumentación oficial de la Semana 14 (permite verificar onDestroy -> onCreate en Logcat)
+// ============================================================================
+// Activity principal e inyección única de AppDatabase
+// ============================================================================
 class MainActivity : ComponentActivity() {
     private val tag = "TPIS1_LIFECYCLE"
 
-    // by viewModels() vincula el ViewModel a la Activity y conserva sus datos al rotar
-    private val vm: RegistroIncidenciasViewModel by viewModels()
+    private val vm: RegistroIncidenciasViewModel by viewModels {
+        object : ViewModelProvider.Factory {
+            @Suppress("UNCHECKED_CAST")
+            override fun <T : ViewModel> create(modelClass: Class<T>): T {
+                val dao = AppDatabase.getInstance(applicationContext).incidenciaDao()
+                return RegistroIncidenciasViewModel(dao) as T
+            }
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -168,15 +269,17 @@ fun RegistroIncidenciasPreview() {
     }
 }
 
-// El composable recibe el ViewModel como parámetro para leer estado y enviar eventos
+// ============================================================================
+// Interfaz de usuario (Jetpack Compose)
+// ============================================================================
 @Composable
 fun RegistroIncidenciasApp(vm: RegistroIncidenciasViewModel) {
-    // Controladores propios de la vista (pertenecen a la UI, nunca al ViewModel)
     val context = LocalContext.current
     val focusManager = LocalFocusManager.current
     val keyboardController = LocalSoftwareKeyboardController.current
 
-    // Estados ligados al hardware del dispositivo en tiempo real (pertenecen a la UI)
+    val registrosGuardados by vm.incidencias.collectAsState()
+
     val sensorManager = remember { context.getSystemService(Context.SENSOR_SERVICE) as SensorManager }
     val accelerometer = remember { sensorManager.getDefaultSensor(Sensor.TYPE_ACCELEROMETER) }
 
@@ -186,14 +289,12 @@ fun RegistroIncidenciasApp(vm: RegistroIncidenciasViewModel) {
     var ejeZ by remember { mutableStateOf(0f) }
     var estadoMovimiento by remember { mutableStateOf("Dispositivo en reposo") }
 
-    // Ciclo de vida controlado: vinculación y liberación del sensor en Compose
     DisposableEffect(accelerometer) {
         if (accelerometer == null) {
             sensorDisponible = false
             onDispose { }
         } else {
             val listener = object : SensorEventListener {
-                // Limita el redibujado para no saturar el emulador ni bloquear la escritura
                 private var ultimaActualizacionMs = 0L
 
                 override fun onSensorChanged(event: SensorEvent) {
@@ -208,7 +309,6 @@ fun RegistroIncidenciasApp(vm: RegistroIncidenciasViewModel) {
                     ejeY = y
                     ejeZ = z
 
-                    // Magnitud vectorial euclidiana para determinar estabilidad
                     val magnitud = sqrt((x * x + y * y + z * z).toDouble())
                     estadoMovimiento = when {
                         magnitud > 13.5 -> "Movimiento brusco o sacudida"
@@ -228,7 +328,6 @@ fun RegistroIncidenciasApp(vm: RegistroIncidenciasViewModel) {
         }
     }
 
-    // Estado efímero de desplazamiento visual (pertenece únicamente a la UI)
     val scrollState = rememberScrollState()
 
     Column(
@@ -239,32 +338,26 @@ fun RegistroIncidenciasApp(vm: RegistroIncidenciasViewModel) {
             .imePadding()
             .verticalScroll(scrollState)
             .padding(horizontal = 24.dp, vertical = 16.dp),
-        verticalArrangement = Arrangement.Center,
+        verticalArrangement = Arrangement.Top,
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Text(
             text = "Control de Gastos",
-            style = MaterialTheme.typography.headlineMedium
+            style = MaterialTheme.typography.headlineMedium,
+            fontWeight = FontWeight.Bold
         )
 
-        Spacer(modifier = Modifier.height(4.dp))
+        Spacer(modifier = Modifier.height(8.dp))
 
-        Text(
-            text = "Semana 16: Estado de pantalla con ViewModel.",
-            style = MaterialTheme.typography.bodyMedium
-        )
-
-        Spacer(modifier = Modifier.height(12.dp))
-
-        // Consume el conteo guardado en el ViewModel
         AssistChip(
             onClick = { },
-            label = { Text("Gastos anotados en sesión: ${vm.totalRegistros}") }
+            label = {
+                Text("Gastos registrados: ${registrosGuardados.size}")
+            }
         )
 
         Spacer(modifier = Modifier.height(12.dp))
 
-        // Bloque de diagnóstico del dispositivo (estado instantáneo de la UI)
         Card(
             modifier = Modifier.fillMaxWidth(),
             colors = CardDefaults.cardColors(
@@ -279,7 +372,7 @@ fun RegistroIncidenciasApp(vm: RegistroIncidenciasViewModel) {
                 )
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
-                    text = "Sensor: Acelerómetro (TYPE_ACCELEROMETER)",
+                    text = "Sensor: Acelerómetro",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSecondaryContainer
                 )
@@ -308,7 +401,6 @@ fun RegistroIncidenciasApp(vm: RegistroIncidenciasViewModel) {
 
         Spacer(modifier = Modifier.height(12.dp))
 
-        // Campo 1: Lee vm.concepto y envía eventos de texto con vm::actualizarConcepto
         OutlinedTextField(
             value = vm.concepto,
             onValueChange = vm::actualizarConcepto,
@@ -334,7 +426,6 @@ fun RegistroIncidenciasApp(vm: RegistroIncidenciasViewModel) {
 
         Spacer(modifier = Modifier.height(10.dp))
 
-        // Campo 2: Lee vm.monto y envía eventos de texto con vm::actualizarMonto
         OutlinedTextField(
             value = vm.monto,
             onValueChange = vm::actualizarMonto,
@@ -368,7 +459,6 @@ fun RegistroIncidenciasApp(vm: RegistroIncidenciasViewModel) {
             modifier = Modifier.align(Alignment.Start)
         )
 
-        // Chips de categoría: leen vm.categoria y envían la selección al ViewModel
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -394,7 +484,6 @@ fun RegistroIncidenciasApp(vm: RegistroIncidenciasViewModel) {
 
         Spacer(modifier = Modifier.height(6.dp))
 
-        // Tarjetas de pago: leen vm.metodoPago y notifican el toque al ViewModel
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(10.dp)
@@ -436,7 +525,6 @@ fun RegistroIncidenciasApp(vm: RegistroIncidenciasViewModel) {
 
         Spacer(modifier = Modifier.height(14.dp))
 
-        // Botones de acción: cierran el teclado en la UI y delegan la lógica al ViewModel
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(12.dp)
@@ -466,7 +554,6 @@ fun RegistroIncidenciasApp(vm: RegistroIncidenciasViewModel) {
 
         Spacer(modifier = Modifier.height(12.dp))
 
-        // Tarjeta de resultado o advertencia controlada desde el ViewModel
         Card(
             modifier = Modifier.fillMaxWidth(),
             colors = CardDefaults.cardColors(
@@ -487,6 +574,67 @@ fun RegistroIncidenciasApp(vm: RegistroIncidenciasViewModel) {
                 },
                 style = MaterialTheme.typography.bodyMedium
             )
+        }
+
+        Spacer(modifier = Modifier.height(16.dp))
+
+        HorizontalDivider()
+
+        Spacer(modifier = Modifier.height(12.dp))
+
+        Text(
+            text = "Historial de gastos (${registrosGuardados.size})",
+            style = MaterialTheme.typography.titleMedium,
+            modifier = Modifier.align(Alignment.Start)
+        )
+
+        Spacer(modifier = Modifier.height(8.dp))
+
+        if (registrosGuardados.isEmpty()) {
+            Text(
+                text = "Aún no hay gastos registrados.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.align(Alignment.Start)
+            )
+        } else {
+            registrosGuardados.forEach { registro ->
+                OutlinedCard(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 4.dp)
+                ) {
+                    Column(modifier = Modifier.padding(12.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "#${registro.id} • ${registro.concepto}",
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Text(
+                                text = "$${registro.monto}",
+                                style = MaterialTheme.typography.titleSmall,
+                                color = MaterialTheme.colorScheme.primary,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text(
+                            text = "Categoría: ${registro.categoria} | Pago: ${registro.metodoPago}",
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                        Text(
+                            text = "Diagnóstico: ${registro.diagnostico}",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+            }
         }
     }
 }
