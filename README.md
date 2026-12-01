@@ -49,3 +49,10 @@ Solución móvil orientada al registro inmediato de consumos individuales y gast
 - **Estado trasladado al ViewModel:** `concepto`, `monto`, `categoria`, `metodoPago`, `mensaje`, `esError` y `totalRegistros` con propiedades `private set` y funciones de evento (`actualizarConcepto`, `actualizarMonto`, `seleccionarCategoria`, `seleccionarMetodoPago`, `registrarGasto`, `limpiarFormulario`).
 - **Estado conservado en la UI:** Desplazamiento visual (`rememberScrollState()`), controladores de foco/teclado y lecturas instantáneas del acelerómetro.
 - **Resultado comprobado:** Al rotar el emulador, tanto los textos ingresados como las selecciones activas se conservaron intactos sin depender de `rememberSaveable`.
+
+- ## Semana 18: Persistencia local con Room 2.x
+
+- **Entidad (`Incidencia`):** Modela cada registro con clave primaria autogenerada (`id`), `concepto`, `monto`, `categoria`, `metodoPago` y `diagnostico`.
+- **Acceso a datos (`IncidenciaDao`):** Define la inserción asíncrona mediante corrutinas (`@Insert suspend fun insertar`) y la consulta reactiva (`@Query` retornando `Flow<List<Incidencia>>`).
+- **Base de datos (`AppDatabase`):** Implementa un singleton con `JournalMode.TRUNCATE` instanciado una sola vez desde `MainActivity`.
+- **Integración reactiva:** `RegistroIncidenciasViewModel` ejecuta las escrituras dentro de `viewModelScope` y expone el listado mediante `StateFlow` hacia Jetpack Compose.
