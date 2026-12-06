@@ -43,18 +43,38 @@ class GastoRepository(
         return dao?.obtenerPorId(id)
     }
 
-    fun generarResumenTexto(gastos: List<Incidencia>, presupuesto: Double): String {
-        if (gastos.isEmpty()) return "No hay gastos registrados para compartir."
+    fun generarResumenTexto(
+        gastos: List<Incidencia>,
+        presupuesto: Double,
+        filtrosActivos: List<String> = emptyList()
+    ): String {
+        if (gastos.isEmpty()) {
+            return if (filtrosActivos.isNotEmpty()) {
+                "No hay gastos que coincidan con los filtros seleccionados (${filtrosActivos.joinToString(", ")})."
+            } else {
+                "No hay gastos registrados para compartir."
+            }
+        }
 
+        val esFiltrado = filtrosActivos.isNotEmpty()
         val total = gastos.sumOf { it.monto }
         val porCategoria = gastos.groupBy { it.categoria }
             .mapValues { (_, items) -> items.sumOf { it.monto } }
 
         return buildString {
-            appendLine("=== RESUMEN DE CONTROL DE GASTOS ===")
-            appendLine("Total acumulado: $${String.format(Locale.US, "%.2f", total)}")
+            appendLine(
+                if (esFiltrado) "=== RESUMEN DE CONTROL DE GASTOS (FILTRADO) ==="
+                else "=== RESUMEN DE CONTROL DE GASTOS ==="
+            )
+            if (esFiltrado) {
+                appendLine("Filtros aplicados: ${filtrosActivos.joinToString(" | ")}")
+            }
+            appendLine(
+                if (esFiltrado) "Total filtrado: $${String.format(Locale.US, "%.2f", total)}"
+                else "Total acumulado: $${String.format(Locale.US, "%.2f", total)}"
+            )
             appendLine("Cantidad de registros: ${gastos.size}")
-            if (presupuesto > 0.0) {
+            if (!esFiltrado && presupuesto > 0.0) {
                 val restante = presupuesto - total
                 appendLine("Presupuesto definido: $${String.format(Locale.US, "%.2f", presupuesto)}")
                 appendLine(
@@ -68,9 +88,10 @@ class GastoRepository(
                 appendLine("• $cat: $${String.format(Locale.US, "%.2f", subtotal)}")
             }
             appendLine()
-            appendLine("--- Últimos movimientos ---")
-            gastos.take(15).forEach { g ->
-                appendLine("#${g.id} ${g.concepto} | $${g.montoFormateado} | ${g.categoria} (${g.metodoPago}) | ${g.diagnostico}")
+            appendLine(if (esFiltrado) "--- Movimientos filtrados (${gastos.size}) ---" else "--- Movimientos (${gastos.size}) ---")
+            gastos.forEach { g ->
+                val notaTexto = if (g.nota.isNotBlank()) " | Nota: ${g.nota}" else ""
+                appendLine("#${g.id} ${g.concepto} | $${g.montoFormateado} | ${g.categoria} (${g.metodoPago}) | ${g.diagnostico}$notaTexto")
             }
         }.trim()
     }

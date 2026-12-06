@@ -473,13 +473,22 @@ fun RegistroIncidenciasApp(
                         onCambiarOrden = vm::cambiarOrden,
                         onLimpiarFiltros = vm::limpiarFiltros,
                         onCompartirResumen = {
-                            val resumen = vm.obtenerResumenParaCompartir()
-                            val sendIntent = Intent(Intent.ACTION_SEND).apply {
-                                type = "text/plain"
-                                putExtra(Intent.EXTRA_SUBJECT, "Resumen de Control de Gastos")
-                                putExtra(Intent.EXTRA_TEXT, resumen)
+                            if (registrosFiltrados.isEmpty()) {
+                                scope.launch {
+                                    snackbarHostState.showSnackbar(
+                                        message = "No hay movimientos con los filtros actuales para compartir",
+                                        duration = SnackbarDuration.Short
+                                    )
+                                }
+                            } else {
+                                val resumen = vm.obtenerResumenParaCompartir(registrosFiltrados)
+                                val sendIntent = Intent(Intent.ACTION_SEND).apply {
+                                    type = "text/plain"
+                                    putExtra(Intent.EXTRA_SUBJECT, "Resumen de Control de Gastos")
+                                    putExtra(Intent.EXTRA_TEXT, resumen)
+                                }
+                                context.startActivity(Intent.createChooser(sendIntent, "Compartir resumen"))
                             }
-                            context.startActivity(Intent.createChooser(sendIntent, "Compartir resumen"))
                         }
                     )
 

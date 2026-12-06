@@ -755,10 +755,30 @@ class RegistroIncidenciasViewModel(
     }
 
     // --- Exportación ---
-    fun obtenerResumenParaCompartir(): String {
+    fun obtenerResumenParaCompartir(gastosVisibles: List<Incidencia>? = null): String {
+        val filtroActual = _filtro.value
+        val listaAExportar = gastosVisibles ?: aplicarFiltrosYOrden(incidencias.value, filtroActual)
+        val filtrosActivos = buildList {
+            if (filtroActual.busqueda.isNotBlank()) {
+                add("Búsqueda: \"${filtroActual.busqueda.trim()}\"")
+            }
+            filtroActual.categoria?.let { add("Categoría: $it") }
+            filtroActual.metodoPago?.let { add("Método de pago: $it") }
+            when (filtroActual.rangoFecha) {
+                RangoFecha.HOY -> add("Tiempo: Hoy")
+                RangoFecha.ULTIMOS_7_DIAS -> add("Tiempo: Últimos 7 días")
+                RangoFecha.TODOS -> Unit
+            }
+            when (filtroActual.orden) {
+                OrdenGasto.MAYOR_MONTO -> add("Orden: Mayor monto")
+                OrdenGasto.MENOR_MONTO -> add("Orden: Menor monto")
+                OrdenGasto.MAS_RECIENTE -> Unit
+            }
+        }
         return repository.generarResumenTexto(
-            gastos = incidencias.value,
-            presupuesto = presupuestoMensual.value
+            gastos = listaAExportar,
+            presupuesto = presupuestoMensual.value,
+            filtrosActivos = filtrosActivos
         )
     }
 
