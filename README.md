@@ -1,6 +1,6 @@
 # Mis Gastos — Control Financiero Personal
 
-Aplicación Android nativa desarrollada en **Kotlin** y **Jetpack Compose** para el control de gastos personales, diseñada bajo una estética moderna **Fintech Glass** con arquitectura limpia (MVVM + Room + StateFlow).
+Aplicación Android nativa desarrollada en **Kotlin** y **Jetpack Compose** para el control de gastos personales (proyecto académico **ETPS1 — UTEC**, paquete `sv.edu.utec.etps1.registroincidencias`), diseñada bajo una estética moderna **Fintech Glass** con arquitectura limpia (MVVM + Room + StateFlow).
 
 ## Características principales
 
@@ -25,7 +25,10 @@ Aplicación Android nativa desarrollada en **Kotlin** y **Jetpack Compose** para
 
 ## Cómo ejecutar el proyecto
 
-1. Clona este repositorio y ábrelo en **Android Studio**.
+1. Clona este repositorio y ábrelo en **Android Studio**:
+   ```bash
+   git clone https://github.com/ibarragr5/RegistroIncidencias.git
+   ```
 2. Sincroniza Gradle (`Sync Project with Gradle Files`).
 3. Ejecuta la configuración `app` en un emulador o dispositivo físico con **Android 7.0 (API 24) o superior**.
 4. Para ejecutar las pruebas unitarias:
