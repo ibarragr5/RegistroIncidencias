@@ -446,7 +446,7 @@ fun ProfileScreen(
                     // Campo Nombre (requerido para identificar perfil)
                     ProfileInputField(
                         label = "Nombre *",
-                        placeholder = "Ej. Enrique Ibarra",
+                        placeholder = "Ej. Carlos Méndez",
                         value = nombreInput,
                         maxChars = RegistroIncidenciasViewModel.MAX_NOMBRE_CHARS,
                         errorText = errorNombre,
@@ -466,7 +466,7 @@ fun ProfileScreen(
                     // Campo Alias (opcional)
                     ProfileInputField(
                         label = "Alias o etiqueta (opcional)",
-                        placeholder = "Ej. @enrique o Personal",
+                        placeholder = "Ej. @carlos o Personal",
                         value = aliasInput,
                         maxChars = RegistroIncidenciasViewModel.MAX_ALIAS_CHARS,
                         errorText = errorAlias,
@@ -1038,8 +1038,8 @@ fun ProfileScreenPreview() {
     RegistroIncidenciasTheme(darkTheme = true) {
         ProfileScreen(
             perfil = PerfilUsuario(
-                nombre = "Enrique Ibarra",
-                alias = "@enrique",
+                nombre = "Carlos Méndez",
+                alias = "@carlos",
                 ocupacion = "Ingeniería en Sistemas",
                 objetivoFinanciero = "Ahorrar el 20% mensual para fondo de emergencia",
                 avatarColorIndex = 0

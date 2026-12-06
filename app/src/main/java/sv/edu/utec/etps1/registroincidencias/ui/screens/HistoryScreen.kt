@@ -27,6 +27,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import sv.edu.utec.etps1.registroincidencias.data.local.Incidencia
 import sv.edu.utec.etps1.registroincidencias.ui.components.CloseVectorIcon
@@ -37,6 +38,7 @@ import sv.edu.utec.etps1.registroincidencias.ui.components.ShareVectorIcon
 import sv.edu.utec.etps1.registroincidencias.ui.components.SwipeableExpenseRow
 import sv.edu.utec.etps1.registroincidencias.ui.components.colorDeCategoria
 import sv.edu.utec.etps1.registroincidencias.ui.theme.CyberErrorText
+import sv.edu.utec.etps1.registroincidencias.ui.theme.RegistroIncidenciasTheme
 import sv.edu.utec.etps1.registroincidencias.viewmodel.FiltroGastos
 import sv.edu.utec.etps1.registroincidencias.viewmodel.OrdenGasto
 import sv.edu.utec.etps1.registroincidencias.viewmodel.RangoFecha
@@ -306,6 +308,39 @@ fun HistoryScreen(
 
         item(key = "bottom_spacer") {
             Spacer(modifier = Modifier.height(8.dp))
+        }
+    }
+}
+
+@Preview(showBackground = true, showSystemUi = true)
+@Composable
+fun HistoryScreenPreview() {
+    val muestra = listOf(
+        Incidencia(1, "Almuerzo universitario", 6.50, "Comida", "Tarjeta", "06/12/2026 12:30", "Cafetería campus"),
+        Incidencia(2, "Recarga transporte", 15.00, "Transporte", "Efectivo", "06/12/2026 08:15"),
+        Incidencia(3, "Internet residencial", 39.99, "Servicios", "Transferencia", "05/12/2026 19:00"),
+        Incidencia(4, "Cuadernos y marcadores", 12.25, "Compras", "Tarjeta", "04/12/2026 15:40"),
+        Incidencia(5, "Café con equipo", 4.75, "Comida", "Efectivo", "03/12/2026 10:20")
+    )
+    RegistroIncidenciasTheme(darkTheme = true) {
+        Surface(color = MaterialTheme.colorScheme.background) {
+            HistoryScreen(
+                registrosFiltrados = muestra,
+                categoriasDisponibles = listOf("Comida", "Transporte", "Servicios", "Compras", "Ocio"),
+                metodosPagoDisponibles = listOf("Efectivo", "Tarjeta", "Transferencia"),
+                filtro = FiltroGastos(),
+                esModoOscuro = true,
+                contentPadding = PaddingValues(top = 16.dp),
+                onSeleccionarRegistro = {},
+                onEliminarRegistro = {},
+                onActualizarBusqueda = {},
+                onFiltrarCategoria = {},
+                onFiltrarMetodo = {},
+                onFiltrarRango = {},
+                onCambiarOrden = {},
+                onLimpiarFiltros = {},
+                onCompartirResumen = {}
+            )
         }
     }
 }

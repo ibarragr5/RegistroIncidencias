@@ -100,16 +100,16 @@ class ExampleUnitTest {
 
         // Solo con el nombre basta para identificar el perfil
         val erroresSoloNombre = vm.guardarPerfilUsuario(
-            nombreRaw = "Enrique Ibarra",
-            aliasRaw = "@enrique",
+            nombreRaw = "Carlos Méndez",
+            aliasRaw = "@carlos",
             ocupacionRaw = "Ingeniería",
             objetivoRaw = "Ahorrar 20% mensual",
             avatarColorIndex = 2
         )
         assertTrue(erroresSoloNombre.isEmpty())
         assertTrue(vm.perfilUsuario.value.estaConfigurado)
-        assertEquals("Enrique", vm.perfilUsuario.value.primerNombre)
-        assertEquals("EI", vm.perfilUsuario.value.iniciales)
+        assertEquals("Carlos", vm.perfilUsuario.value.primerNombre)
+        assertEquals("CM", vm.perfilUsuario.value.iniciales)
 
         // También personalizamos presupuesto y categoría antes de borrar usuario y datos
         assertNull(vm.guardarPresupuestoDesdeTexto("400"))

@@ -27,6 +27,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import sv.edu.utec.etps1.registroincidencias.data.local.Incidencia
 import sv.edu.utec.etps1.registroincidencias.data.preferences.PerfilUsuario
@@ -38,6 +39,7 @@ import sv.edu.utec.etps1.registroincidencias.ui.components.ExpenseRowCard
 import sv.edu.utec.etps1.registroincidencias.ui.components.HeroBalanceCard
 import sv.edu.utec.etps1.registroincidencias.ui.components.ThemeToggleIcon
 import sv.edu.utec.etps1.registroincidencias.ui.theme.CyberSuccess
+import sv.edu.utec.etps1.registroincidencias.ui.theme.RegistroIncidenciasTheme
 import sv.edu.utec.etps1.registroincidencias.viewmodel.EstadoPresupuesto
 
 @Composable
@@ -262,6 +264,54 @@ fun DashboardScreen(
                     onClick = { onSeleccionarRegistro(registro) }
                 )
             }
+        }
+    }
+}
+
+@Preview(showBackground = true, showSystemUi = true)
+@Composable
+fun DashboardScreenPreview() {
+    val muestra = listOf(
+        Incidencia(1, "Almuerzo universitario", 6.50, "Comida", "Tarjeta", "06/12/2026 12:30"),
+        Incidencia(2, "Recarga transporte", 15.00, "Transporte", "Efectivo", "06/12/2026 08:15"),
+        Incidencia(3, "Internet residencial", 39.99, "Servicios", "Transferencia", "05/12/2026 19:00"),
+        Incidencia(4, "Cuadernos y marcadores", 12.25, "Compras", "Tarjeta", "04/12/2026 15:40")
+    )
+    RegistroIncidenciasTheme(darkTheme = true) {
+        Surface(color = MaterialTheme.colorScheme.background) {
+            DashboardScreen(
+                perfilUsuario = PerfilUsuario(
+                    nombre = "Carlos Méndez",
+                    alias = "@carlos",
+                    ocupacion = "Ingeniería en Sistemas",
+                    objetivoFinanciero = "Ahorrar 20% mensual"
+                ),
+                registros = muestra,
+                totalGastado = 73.74,
+                totalesPorCategoria = mapOf(
+                    "Servicios" to 39.99,
+                    "Transporte" to 15.00,
+                    "Compras" to 12.25,
+                    "Comida" to 6.50
+                ),
+                estadoPresupuesto = EstadoPresupuesto(
+                    limite = 250.0,
+                    gastado = 73.74,
+                    porcentaje = 0.295f,
+                    excedido = false
+                ),
+                esModoOscuro = true,
+                sensorDisponible = true,
+                estadoMovimiento = "Estable",
+                contentPadding = PaddingValues(top = 16.dp),
+                onAbrirPerfil = {},
+                onAlternarTema = {},
+                onAbrirGastoRapido = {},
+                onConfigurarPresupuesto = {},
+                onVerTodoHistorial = {},
+                onSeleccionarRegistro = {},
+                onAbrirNuevoGasto = {}
+            )
         }
     }
 }
